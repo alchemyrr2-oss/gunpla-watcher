@@ -1,0 +1,29 @@
+yaml
+name: Gunpla 2-Hour Watcher
+
+on:
+  schedule:
+    - cron: '0 */2 * * *'   # Runs automatically every 2 hours
+  workflow_dispatch:        # Allows you to click "Run workflow" manually to test
+
+jobs:
+  check-listings:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install requests beautifulsoup4 google-generativeai
+      - name: Run AI Watcher
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python watcher.py
+      - name: Save seen items
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add seen_items.json
+          git diff --staged --quiet || git commit -m "Update seen listings"
+          git push
