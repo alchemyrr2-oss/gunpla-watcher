@@ -1,4 +1,3 @@
-python
 import os, json, re, urllib.parse, requests
 from bs4 import BeautifulSoup
 import google.generativeai as genai
