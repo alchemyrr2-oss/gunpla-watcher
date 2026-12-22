@@ -1,53 +1,66 @@
-import os, json, re, urllib.parse, requests
+import os, json, urllib.parse, requests
 from bs4 import BeautifulSoup
-import google.generativeai as genai
+from playwright.sync_api import sync_playwright
+from google import genai
 
 DISCORD_WEBHOOK = os.environ["DISCORD_WEBHOOK"]
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
 SEEN_FILE = "seen_items.json"
 
-genai.configure(api_key=GEMINI_API_KEY)
-model = genai.GenerativeModel("gemini-2.5-flash")
-
-HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-    "Accept-Language": "ja,en-US;q=0.9,en;q=0.8"
-}
+client = genai.Client(api_key=GEMINI_API_KEY)
 
 QUERY = urllib.parse.quote("HG フリーダムガンダム ゴールドメッキ")
-BASE = "https://" + "buyee.jp"
-MERCARI_URL = BASE + "/mercari/search?keyword=" + QUERY + "&order-sort=created_time&direction=desc"
-YAHOO_URL = BASE + "/item/search/query/" + QUERY + "?sort=end&order=d"
+BUYEE_BASE = "https://" + "buyee.jp"
+YAHOO_DIRECT_BASE = "https://" + "auctions.yahoo.co.jp"
 
 TARGETS = [
-    ("Mercari JP (via Buyee)", MERCARI_URL),
-    ("Yahoo Auctions JP (via Buyee)", YAHOO_URL)
+    ("Mercari JP (via Buyee)", BUYEE_BASE + "/mercari/search?keyword=" + QUERY + "&order-sort=created_time&direction=desc"),
+    ("Yahoo Auctions JP (via Buyee)", BUYEE_BASE + "/item/search/query/" + QUERY + "?sort=end&order=d"),
+    ("Yahoo Auctions JP (Direct)", YAHOO_DIRECT_BASE + "/search/search?p=" + QUERY + "&va=" + QUERY + "&exflg=1&b=1&n=50")
 ]
 
 seen = set(json.load(open(SEEN_FILE))) if os.path.exists(SEEN_FILE) else set()
 new_findings = []
 
-for source_name, url in TARGETS:
-    try:
-        res = requests.get(url, headers=HEADERS, timeout=25)
-        soup = BeautifulSoup(res.text, "html.parser")
-        page_title = soup.title.string.strip() if soup.title and soup.title.string else "No title"
-        print(f"{source_name} -> HTTP {res.status_code} | Title: {page_title}")
+with sync_playwright() as p:
+    browser = p.chromium.launch(headless=True)
+    context = browser.new_context(
+        user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        locale="ja-JP"
+    )
+    page = context.new_page()
 
-        found_count = 0
-        for a in soup.find_all("a", href=True):
-            href = a["href"]
-            if "/mercari/item/" in href or "/item/yahoo/auction/" in href or "/item/jdirectitems/auction/" in href:
-                full_link = href if href.startswith("http") else BASE + href
-                item_id = full_link.split("?")[0]
-                text = " ".join(a.get_text(" ", strip=True).split())
-                if len(text) > 8 and item_id not in seen:
-                    seen.add(item_id)
-                    new_findings.append({"source": source_name, "title": text, "url": item_id})
-                    found_count += 1
-        print(f"{source_name}: found {found_count} new items.")
-    except Exception as e:
-        print(f"Error fetching {source_name}: {e}")
+    for source_name, url in TARGETS:
+        try:
+            response = page.goto(url, wait_until="domcontentloaded", timeout=30000)
+            page.wait_for_timeout(3000)
+            status = response.status if response else "No status"
+            title = page.title()
+            print(f"{source_name} -> HTTP {status} | Title: {title}")
+
+            soup = BeautifulSoup(page.content(), "html.parser")
+            found_count = 0
+            for a in soup.find_all("a", href=True):
+                href = a["href"]
+                if any(k in href for k in ["/mercari/item/", "/item/yahoo/auction/", "/item/jdirectitems/auction/", "/jp/auction/"]):
+                    if href.startswith("http"):
+                        full_link = href
+                    elif "yahoo.co.jp" in url:
+                        full_link = YAHOO_DIRECT_BASE + href
+                    else:
+                        full_link = BUYEE_BASE + href
+
+                    item_id = full_link.split("?")[0]
+                    text = " ".join(a.get_text(" ", strip=True).split())
+                    if len(text) > 8 and item_id not in seen:
+                        seen.add(item_id)
+                        new_findings.append({"source": source_name, "title": text, "url": item_id})
+                        found_count += 1
+            print(f"{source_name}: found {found_count} new items.")
+        except Exception as e:
+            print(f"Error fetching {source_name}: {e}")
+
+    browser.close()
 
 print(f"Total new items to check with AI: {len(new_findings)}")
 
@@ -66,7 +79,7 @@ if new_findings:
     If NONE are valid matches, reply ONLY with: NONE
     If one or more ARE valid matches, format a clean Discord message with the Source, English + Japanese title, Price (if visible), and clickable URL.
     """
-    ai_reply = model.generate_content(prompt).text.strip()
+    ai_reply = client.models.generate_content(model="gemini-2.5-flash", contents=prompt).text.strip()
     print(f"AI Decision: {ai_reply}")
     if ai_reply != "NONE":
         requests.post(DISCORD_WEBHOOK, json={"content": f"🚨 **Gunpla Alert!**\n{ai_reply}"})
