@@ -16,7 +16,7 @@ HEADERS = {
 QUERY = urllib.parse.quote("HG フリーダムガンダム ゴールドメッキ")
 TARGETS = [
     ("Mercari JP (via Buyee)", f"https://buyee.jp/mercari/search?keyword={QUERY}&order-sort=created_time&direction=desc"),
-    ("Yahoo Auctions JP (via Buyee)", f"https://buyee.jp{QUERY}?sort=end&order=d")
+    ("Yahoo Auctions JP (via Buyee)", f"https://buyee.jp/item/search/query/{QUERY}?sort=end&order=d")
 ]
 
 seen = set(json.load(open(SEEN_FILE))) if os.path.exists(SEEN_FILE) else set()
@@ -26,17 +26,22 @@ for source_name, url in TARGETS:
     try:
         res = requests.get(url, headers=HEADERS, timeout=25)
         soup = BeautifulSoup(res.text, "html.parser")
+        found_count = 0
         for a in soup.find_all("a", href=True):
             href = a["href"]
-            if "/mercari/item/" in href or "/item/yahoo/auction/" in href:
+            if "/mercari/item/" in href or "/item/yahoo/auction/" in href or "/item/jdirectitems/auction/" in href:
                 full_link = href if href.startswith("http") else f"https://buyee.jp{href}"
                 item_id = full_link.split("?")[0]
                 text = " ".join(a.get_text(" ", strip=True).split())
                 if len(text) > 8 and item_id not in seen:
                     seen.add(item_id)
                     new_findings.append({"source": source_name, "title": text, "url": item_id})
+                    found_count += 1
+        print(f"{source_name}: found {found_count} new items.")
     except Exception as e:
         print(f"Error fetching {source_name}: {e}")
+
+print(f"Total new items to check with AI: {len(new_findings)}")
 
 if new_findings:
     prompt = f"""
@@ -54,8 +59,10 @@ if new_findings:
     If one or more ARE valid matches, format a clean Discord message with the Source, English + Japanese title, Price (if visible), and clickable URL.
     """
     ai_reply = model.generate_content(prompt).text.strip()
+    print(f"AI Decision: {ai_reply}")
     if ai_reply != "NONE":
         requests.post(DISCORD_WEBHOOK, json={"content": f"🚨 **Gunpla Alert!**\n{ai_reply}"})
+        print("Sent alert to Discord!")
 
 with open(SEEN_FILE, "w") as f:
     json.dump(list(seen), f)
