@@ -32,7 +32,7 @@ with sync_playwright() as p:
     for source_name, url in TARGETS:
         try:
             response = page.goto(url, wait_until="domcontentloaded", timeout=30000)
-            page.wait_for_timeout(4000)
+            page.wait_for_timeout(5000)
             status = response.status if response else "No status"
             title = page.title()
             print(f"{source_name} -> HTTP {status} | Title: {title}")
@@ -41,7 +41,7 @@ with sync_playwright() as p:
             found_count = 0
             for a in soup.find_all("a", href=True):
                 href = a["href"]
-                if "/jp/auction/" in href or "/item/" in href:
+                if any(k in href for k in ["/jp/auction/", "/item/", "/shops/product/"]):
                     if href.startswith("http"):
                         full_link = href
                     elif "yahoo.co.jp" in url:
@@ -55,6 +55,7 @@ with sync_playwright() as p:
                         seen.add(item_id)
                         new_findings.append({"source": source_name, "title": text, "url": item_id})
                         found_count += 1
+                        print(f"  -> [{source_name}] {text} | {item_id}")
             print(f"{source_name}: found {found_count} new items.")
         except Exception as e:
             print(f"Error fetching {source_name}: {e}")
@@ -69,7 +70,7 @@ if new_findings:
     "HG 1/144 Freedom Gundam Gold Plated Ver. (HG フリーダムガンダム ゴールドメッキ / モデラーズカップ)".
 
     STRICT RULES:
-    - ACCEPT genuine Gold Plated (ゴールドメッキ) model kits regardless of condition (unused/new, like new, unbuilt, or built).
+    - ACCEPT genuine Gold Plated (ゴールドメッキ) model kits regardless of condition (unused/new, like new, used/中古, unbuilt, or built).
     - REJECT already-sold items (SOLD / 売り切れ), "Gold Injection Color" (ゴールドインジェクションカラー / セブンイレブン限定), empty boxes only (空箱のみ), instruction manuals only (説明書のみ), stickers/decals only, or unrelated mobile suits (like Strike Freedom / ストライクフリーダム or Hyaku Shiki / 百式).
 
     Listings to inspect:
