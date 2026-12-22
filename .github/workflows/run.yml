@@ -2,8 +2,8 @@ name: Gunpla 2-Hour Watcher
 
 on:
   schedule:
-    - cron: '0 */2 * * *'   # Runs automatically every 2 hours
-  workflow_dispatch:        # Allows you to click "Run workflow" manually to test
+    - cron: '0 */2 * * *'
+  workflow_dispatch:
 
 jobs:
   check-listings:
@@ -12,8 +12,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-      - run: pip install requests beautifulsoup4 google-generativeai
+          python-version: '3.12'
+      - run: |
+          pip install requests beautifulsoup4 google-genai playwright
+          playwright install chromium
       - name: Run AI Watcher
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
