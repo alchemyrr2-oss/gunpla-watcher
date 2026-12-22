@@ -10,13 +10,14 @@ genai.configure(api_key=GEMINI_API_KEY)
 model = genai.GenerativeModel("gemini-2.5-flash")
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36"
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept-Language": "ja,en-US;q=0.9,en;q=0.8"
 }
 
 QUERY = urllib.parse.quote("HG フリーダムガンダム ゴールドメッキ")
 TARGETS = [
-    ("Mercari JP (via Buyee)", f"https://buyee.jp/mercari/search?keyword={QUERY}&order-sort=created_time&direction=desc"),
-    ("Yahoo Auctions JP (via Buyee)", f"https://buyee.jp/item/search/query/{QUERY}?sort=end&order=d")
+    ("Mercari JP (via Buyee)", f"https://buyee.jp{QUERY}&order-sort=created_time&direction=desc"),
+    ("Yahoo Auctions JP (via Buyee)", f"https://buyee.jp{QUERY}?sort=end&order=d")
 ]
 
 seen = set(json.load(open(SEEN_FILE))) if os.path.exists(SEEN_FILE) else set()
@@ -26,6 +27,9 @@ for source_name, url in TARGETS:
     try:
         res = requests.get(url, headers=HEADERS, timeout=25)
         soup = BeautifulSoup(res.text, "html.parser")
+        page_title = soup.title.string.strip() if soup.title and soup.title.string else "No title"
+        print(f"{source_name} -> HTTP {res.status_code} | Title: {page_title}")
+
         found_count = 0
         for a in soup.find_all("a", href=True):
             href = a["href"]
