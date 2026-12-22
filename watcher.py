@@ -11,7 +11,7 @@ client = genai.Client(api_key=GEMINI_API_KEY)
 
 QUERY = urllib.parse.quote("HG フリーダムガンダム ゴールドメッキ")
 YAHOO_DIRECT_BASE = "https://" + "auctions.yahoo.co.jp"
-MERCARI_DIRECT_BASE = "https://" + "https://mercari.com"
+MERCARI_DIRECT_BASE = "https://" + "jp." + "mercari.com"
 
 TARGETS = [
     ("Yahoo Auctions JP (Direct)", YAHOO_DIRECT_BASE + "/search/search?p=" + QUERY + "&va=" + QUERY + "&exflg=1&b=1&n=50"),
