@@ -10,13 +10,12 @@ SEEN_FILE = "seen_items.json"
 client = genai.Client(api_key=GEMINI_API_KEY)
 
 QUERY = urllib.parse.quote("HG フリーダムガンダム ゴールドメッキ")
-BUYEE_BASE = "https://" + "buyee.jp"
 YAHOO_DIRECT_BASE = "https://" + "auctions.yahoo.co.jp"
+MERCARI_DIRECT_BASE = "https://" + "https://mercari.com"
 
 TARGETS = [
-    ("Mercari JP (via Buyee)", BUYEE_BASE + "/mercari/search?keyword=" + QUERY + "&order-sort=created_time&direction=desc"),
-    ("Yahoo Auctions JP (via Buyee)", BUYEE_BASE + "/item/search/query/" + QUERY + "?sort=end&order=d"),
-    ("Yahoo Auctions JP (Direct)", YAHOO_DIRECT_BASE + "/search/search?p=" + QUERY + "&va=" + QUERY + "&exflg=1&b=1&n=50")
+    ("Yahoo Auctions JP (Direct)", YAHOO_DIRECT_BASE + "/search/search?p=" + QUERY + "&va=" + QUERY + "&exflg=1&b=1&n=50"),
+    ("Mercari JP (Direct)", MERCARI_DIRECT_BASE + "/search?keyword=" + QUERY + "&sort=created_time&order=desc")
 ]
 
 seen = set(json.load(open(SEEN_FILE))) if os.path.exists(SEEN_FILE) else set()
@@ -33,7 +32,7 @@ with sync_playwright() as p:
     for source_name, url in TARGETS:
         try:
             response = page.goto(url, wait_until="domcontentloaded", timeout=30000)
-            page.wait_for_timeout(3000)
+            page.wait_for_timeout(4000)
             status = response.status if response else "No status"
             title = page.title()
             print(f"{source_name} -> HTTP {status} | Title: {title}")
@@ -42,13 +41,13 @@ with sync_playwright() as p:
             found_count = 0
             for a in soup.find_all("a", href=True):
                 href = a["href"]
-                if any(k in href for k in ["/mercari/item/", "/item/yahoo/auction/", "/item/jdirectitems/auction/", "/jp/auction/"]):
+                if "/jp/auction/" in href or "/item/" in href:
                     if href.startswith("http"):
                         full_link = href
                     elif "yahoo.co.jp" in url:
                         full_link = YAHOO_DIRECT_BASE + href
                     else:
-                        full_link = BUYEE_BASE + href
+                        full_link = MERCARI_DIRECT_BASE + href
 
                     item_id = full_link.split("?")[0]
                     text = " ".join(a.get_text(" ", strip=True).split())
@@ -79,7 +78,7 @@ if new_findings:
     If NONE are valid matches, reply ONLY with: NONE
     If one or more ARE valid matches, format a clean Discord message with the Source, English + Japanese title, Price (if visible), and clickable URL.
     """
-    ai_reply = client.models.generate_content(model="gemini-2.5-flash", contents=prompt).text.strip()
+    ai_reply = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt).text.strip()
     print(f"AI Decision: {ai_reply}")
     if ai_reply != "NONE":
         requests.post(DISCORD_WEBHOOK, json={"content": f"🚨 **Gunpla Alert!**\n{ai_reply}"})
