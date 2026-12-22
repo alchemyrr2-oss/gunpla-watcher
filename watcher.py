@@ -14,7 +14,7 @@ YAHOO_DIRECT_BASE = "https://" + "auctions.yahoo.co.jp"
 MERCARI_DIRECT_BASE = "https://" + "jp." + "mercari.com"
 
 TARGETS = [
-    ("Yahoo Auctions JP (Direct)", YAHOO_DIRECT_BASE + "/search/search?p=" + QUERY + "&va=" + QUERY + "&exflg=1&b=1&n=50"),
+    ("Yahoo Auctions JP (Direct)", YAHOO_DIRECT_BASE + "/search/search?p=" + QUERY + "&va=" + QUERY + "&exflg=1&b=1&n=50&s1=new&o1=d"),
     ("Mercari JP (Direct)", MERCARI_DIRECT_BASE + "/search?keyword=" + QUERY + "&status=on_sale&sort=created_time&order=desc")
 ]
 
@@ -33,6 +33,10 @@ with sync_playwright() as p:
         try:
             response = page.goto(url, wait_until="domcontentloaded", timeout=30000)
             page.wait_for_timeout(5000)
+            for _ in range(4):
+                page.evaluate("window.scrollBy(0, 2500)")
+                page.wait_for_timeout(2000)
+
             status = response.status if response else "No status"
             title = page.title()
             print(f"{source_name} -> HTTP {status} | Title: {title}")
