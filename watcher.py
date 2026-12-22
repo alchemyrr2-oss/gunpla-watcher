@@ -15,9 +15,13 @@ HEADERS = {
 }
 
 QUERY = urllib.parse.quote("HG フリーダムガンダム ゴールドメッキ")
+BASE = "https://" + "buyee.jp"
+MERCARI_URL = BASE + "/mercari/search?keyword=" + QUERY + "&order-sort=created_time&direction=desc"
+YAHOO_URL = BASE + "/item/search/query/" + QUERY + "?sort=end&order=d"
+
 TARGETS = [
-    ("Mercari JP (via Buyee)", f"https://buyee.jp{QUERY}&order-sort=created_time&direction=desc"),
-    ("Yahoo Auctions JP (via Buyee)", f"https://buyee.jp{QUERY}?sort=end&order=d")
+    ("Mercari JP (via Buyee)", MERCARI_URL),
+    ("Yahoo Auctions JP (via Buyee)", YAHOO_URL)
 ]
 
 seen = set(json.load(open(SEEN_FILE))) if os.path.exists(SEEN_FILE) else set()
@@ -34,7 +38,7 @@ for source_name, url in TARGETS:
         for a in soup.find_all("a", href=True):
             href = a["href"]
             if "/mercari/item/" in href or "/item/yahoo/auction/" in href or "/item/jdirectitems/auction/" in href:
-                full_link = href if href.startswith("http") else f"https://buyee.jp{href}"
+                full_link = href if href.startswith("http") else BASE + href
                 item_id = full_link.split("?")[0]
                 text = " ".join(a.get_text(" ", strip=True).split())
                 if len(text) > 8 and item_id not in seen:
