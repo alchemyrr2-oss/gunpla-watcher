@@ -15,7 +15,7 @@ MERCARI_DIRECT_BASE = "https://" + "jp." + "mercari.com"
 
 TARGETS = [
     ("Yahoo Auctions JP (Direct)", YAHOO_DIRECT_BASE + "/search/search?p=" + QUERY + "&va=" + QUERY + "&exflg=1&b=1&n=50"),
-    ("Mercari JP (Direct)", MERCARI_DIRECT_BASE + "/search?keyword=" + QUERY + "&sort=created_time&order=desc")
+    ("Mercari JP (Direct)", MERCARI_DIRECT_BASE + "/search?keyword=" + QUERY + "&status=on_sale&sort=created_time&order=desc")
 ]
 
 seen = set(json.load(open(SEEN_FILE))) if os.path.exists(SEEN_FILE) else set()
@@ -69,8 +69,8 @@ if new_findings:
     "HG 1/144 Freedom Gundam Gold Plated Ver. (HG フリーダムガンダム ゴールドメッキ / モデラーズカップ)".
 
     STRICT RULES:
-    - ACCEPT genuine Gold Plated (ゴールドメッキ) model kits (unbuilt or built).
-    - REJECT "Gold Injection Color" (ゴールドインジェクションカラー / セブンイレブン限定), empty boxes only (空箱のみ), instruction manuals only (説明書のみ), stickers/decals only, or unrelated mobile suits (like Strike Freedom / ストライクフリーダム or Hyaku Shiki / 百式).
+    - ACCEPT genuine Gold Plated (ゴールドメッキ) model kits regardless of condition (unused/new, like new, unbuilt, or built).
+    - REJECT already-sold items (SOLD / 売り切れ), "Gold Injection Color" (ゴールドインジェクションカラー / セブンイレブン限定), empty boxes only (空箱のみ), instruction manuals only (説明書のみ), stickers/decals only, or unrelated mobile suits (like Strike Freedom / ストライクフリーダム or Hyaku Shiki / 百式).
 
     Listings to inspect:
     {json.dumps(new_findings, ensure_ascii=False)}
